@@ -113,7 +113,8 @@ class ValidationUtilsTest implements WithAssertions {
     void ensure_no_null_elements_array() {
         String[] array = {"a", "b"};
         assertThat(ValidationUtils.ensureNoNullElements(array, "guardrails")).isSameAs(array);
-        assertThat(ValidationUtils.ensureNoNullElements((String[]) null, "guardrails")).isNull();
+        assertThat(ValidationUtils.ensureNoNullElements((String[]) null, "guardrails"))
+                .isNull();
 
         assertThatExceptionOfType(IllegalArgumentException.class)
                 .isThrownBy(() -> ValidationUtils.ensureNoNullElements(new String[] {null, "b"}, "guardrails"))
@@ -237,6 +238,21 @@ class ValidationUtilsTest implements WithAssertions {
     }
 
     @ParameterizedTest
+    @ValueSource(doubles = {0.5, 1.0})
+    void should_not_throw_when_greater_than_0(Double i) {
+        ensureGreaterThanZero(i, "double");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(doubles = {Double.NaN, -1.0, 0.0})
+    void should_throw_when_when_not_greater_than_0(Double i) {
+        assertThatThrownBy(() -> ensureGreaterThanZero(i, "double"))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("double must be greater than zero, but is: " + i);
+    }
+
+    @ParameterizedTest
     @ValueSource(doubles = {0.0, 0.5, 1.0})
     void should_not_throw_when_between(Double d) {
         ensureBetween(d, 0.0, 1.0, "test");
@@ -244,7 +260,7 @@ class ValidationUtilsTest implements WithAssertions {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(doubles = {-0.1, 1.1})
+    @ValueSource(doubles = {Double.NaN, -0.1, 1.1})
     void should_throw_when_not_between(Double d) {
         assertThatThrownBy(() -> ensureBetween(d, 0.0, 1.0, "test"))
                 .isExactlyInstanceOf(IllegalArgumentException.class)
