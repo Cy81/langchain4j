@@ -1,16 +1,17 @@
 package dev.langchain4j.memory;
 
+import static dev.langchain4j.internal.ValidationUtils.ensureNotEmpty;
+import static dev.langchain4j.internal.ValidationUtils.ensureNotNull;
+
 import dev.langchain4j.Experimental;
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.exception.AsyncNotSupportedException;
 import dev.langchain4j.internal.AsyncNotSupported;
-import dev.langchain4j.data.message.ChatMessage;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-
-import static dev.langchain4j.internal.ValidationUtils.ensureNotEmpty;
-import static dev.langchain4j.internal.ValidationUtils.ensureNotNull;
 
 /**
  * Represents the memory (history) of a chat conversation.
@@ -91,11 +92,13 @@ public interface ChatMemory {
      */
     default void set(Iterable<ChatMessage> messages) {
         ensureNotNull(messages, "messages");
-        if (!messages.iterator().hasNext()) {
+        List<ChatMessage> snapshot = new ArrayList<>();
+        messages.forEach(snapshot::add);
+        if (snapshot.isEmpty()) {
             throw new IllegalArgumentException("messages must not be empty");
         }
         clear();
-        add(messages);
+        add(snapshot);
     }
 
     /**

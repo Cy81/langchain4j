@@ -1,16 +1,17 @@
 package dev.langchain4j.memory;
 
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.UserMessage;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.UserMessage;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class ChatMemoryTest {
 
@@ -28,8 +29,7 @@ class ChatMemoryTest {
 
         memory.add(m1, m2);
 
-        assertThat(memory.messages())
-                .containsExactly(m1, m2);
+        assertThat(memory.messages()).containsExactly(m1, m2);
     }
 
     @Test
@@ -53,8 +53,7 @@ class ChatMemoryTest {
 
         memory.add(List.of(m1, m2));
 
-        assertThat(memory.messages())
-                .containsExactly(m1, m2);
+        assertThat(memory.messages()).containsExactly(m1, m2);
     }
 
     @Test
@@ -74,20 +73,17 @@ class ChatMemoryTest {
         memory.set(m1, m2);
 
         assertThat(memory.clearCalled).isTrue();
-        assertThat(memory.messages())
-                .containsExactly(m1, m2);
+        assertThat(memory.messages()).containsExactly(m1, m2);
     }
 
     @Test
     void set_varargs_should_fail_on_null() {
-        assertThatThrownBy(() -> memory.set((ChatMessage[]) null))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> memory.set((ChatMessage[]) null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void set_varargs_should_fail_on_empty() {
-        assertThatThrownBy(() -> memory.set())
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> memory.set()).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -100,18 +96,40 @@ class ChatMemoryTest {
         memory.set(List.of(m1, m2));
 
         assertThat(memory.clearCalled).isTrue();
-        assertThat(memory.messages())
-                .containsExactly(m1, m2);
+        assertThat(memory.messages()).containsExactly(m1, m2);
+    }
+
+    @Test
+    void set_iterable_should_support_live_view_of_messages() {
+        ChatMessage message = UserMessage.from("message");
+        memory.add(message);
+
+        memory.set(memory.messages());
+
+        assertThat(memory.messages()).containsExactly(message);
+    }
+
+    @Test
+    void set_iterable_should_support_single_use_iterable() {
+        ChatMessage oldMessage = UserMessage.from("old");
+        ChatMessage newMessage = UserMessage.from("new");
+        memory.add(oldMessage);
+        Iterable<ChatMessage> singleUseIterable = Stream.of(newMessage)::iterator;
+
+        memory.set(singleUseIterable);
+
+        assertThat(memory.messages()).containsExactly(newMessage);
     }
 
     @Test
     void set_iterable_should_fail_on_null() {
-        assertThatThrownBy(() -> memory.set((Iterable<ChatMessage>) null))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> memory.set((Iterable<ChatMessage>) null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void set_iterable_should_fail_on_empty_iterable() {
+        ChatMessage oldMessage = UserMessage.from("old");
+        memory.add(oldMessage);
         Iterable<ChatMessage> emptyIterable = new Iterable<>() {
             @Override
             public Iterator<ChatMessage> iterator() {
@@ -122,6 +140,8 @@ class ChatMemoryTest {
         assertThatThrownBy(() -> memory.set(emptyIterable))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("must not be empty");
+        assertThat(memory.messages()).containsExactly(oldMessage);
+        assertThat(memory.clearCalled).isFalse();
     }
 
     /**
@@ -144,7 +164,7 @@ class ChatMemoryTest {
 
         @Override
         public List<ChatMessage> messages() {
-            return new ArrayList<>(messages);
+            return Collections.unmodifiableList(messages);
         }
 
         @Override
