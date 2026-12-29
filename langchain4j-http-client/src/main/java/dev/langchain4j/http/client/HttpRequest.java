@@ -12,10 +12,11 @@ import static java.util.stream.Collectors.joining;
 import dev.langchain4j.Experimental;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class HttpRequest {
 
@@ -109,7 +110,9 @@ public class HttpRequest {
 
         private HttpMethod method;
         private String url;
-        private Map<String, List<String>> headers;
+        // Let HttpHeaders.copyCaseInsensitive validate null names at build time.
+        private final Map<String, List<String>> headers =
+                new TreeMap<>(Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER));
         private Map<String, String> queryParams;
         private Map<String, String> formDataFields;
         private Map<String, FormDataFile> formDataFiles;
@@ -145,9 +148,6 @@ public class HttpRequest {
             ensureNotBlank(name, "name");
             ensureNotEmpty(values, "values");
 
-            if (this.headers == null) {
-                this.headers = new HashMap<>();
-            }
             this.headers.put(name, asList(values));
             return this;
         }
@@ -156,15 +156,15 @@ public class HttpRequest {
             if (isNullOrEmpty(headers)) {
                 return this;
             }
-            if (this.headers == null) {
-                this.headers = new HashMap<>();
-            }
             headers.forEach((name, value) -> this.headers.put(name, List.of(value)));
             return this;
         }
 
         public Builder headers(Map<String, List<String>> headers) {
-            this.headers = headers;
+            this.headers.clear();
+            if (headers != null) {
+                this.headers.putAll(headers);
+            }
             return this;
         }
 

@@ -204,17 +204,68 @@ class HttpRequestTest {
                                 "Accept", List.of("application/json"))));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Content-Type", "content-type"})
+    void should_overwrite_single_header_with_map_entry_regardless_of_case(String name) {
+        HttpRequest request = HttpRequest.builder()
+                .method(GET)
+                .url("http://example.com")
+                .addHeader("Content-Type", "application/json")
+                .addHeaders(Map.of(name, "application/custom+json"))
+                .build();
+
+        assertThat(request.headers().get("Content-Type")).containsExactly("application/custom+json");
+    }
+
     @Test
-    void should_overwrite_headers_when_added_multiple_times() {
+    void should_overwrite_map_entry_with_single_header_regardless_of_case() {
+        HttpRequest request = HttpRequest.builder()
+                .method(GET)
+                .url("http://example.com")
+                .addHeaders(Map.of("content-type", "application/custom+json"))
+                .addHeader("Content-Type", "application/json")
+                .build();
 
-        // given
-        HttpRequest.Builder builder = HttpRequest.builder().method(GET).url("http://example.com");
+        assertThat(request.headers().get("content-type")).containsExactly("application/json");
+    }
 
-        // when
-        builder.addHeader("Accept", "application/json").addHeaders(Map.of("Accept", "text/plain"));
+    @Test
+    void should_overwrite_header_from_immutable_map_regardless_of_case() {
+        HttpRequest request = HttpRequest.builder()
+                .method(GET)
+                .url("http://example.com")
+                .headers(Map.of("Content-Type", List.of("application/json")))
+                .addHeader("content-type", "application/custom+json")
+                .build();
 
-        // then
-        assertThat(builder.build().headers()).containsEntry("Accept", List.of("text/plain"));
+        assertThat(request.headers().get("Content-Type")).containsExactly("application/custom+json");
+    }
+
+    @Test
+    void should_copy_headers_in_iteration_order_when_names_differ_only_by_case() {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
+        headers.put("Content-Type", List.of("application/json"));
+        headers.put("content-type", List.of("application/custom+json"));
+
+        HttpRequest.Builder builder =
+                HttpRequest.builder().method(GET).url("http://example.com").headers(headers);
+        headers.clear();
+
+        assertThat(builder.build().headers().get("Content-Type")).containsExactly("application/custom+json");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void should_allow_adding_headers_after_clearing_headers(Map<String, List<String>> headers) {
+        HttpRequest request = HttpRequest.builder()
+                .method(GET)
+                .url("http://example.com")
+                .addHeader("Accept", "text/plain")
+                .headers(headers)
+                .addHeader("Content-Type", "application/json")
+                .build();
+
+        assertThat(request.headers()).containsOnlyKeys("Content-Type");
     }
 
     @Test
